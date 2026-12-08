@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Спасение Нового Года</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  body {
+    background: #0b132b;
+    color: #fff;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+  }
+
+  /* Фон сцены (твои скрины из PowerPoint) */
+  #scene-bg {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    z-index: 1;
+    transition: opacity 0.4s ease, filter 0.4s ease;
+    background: linear-gradient(135deg, #1b263b, #0d1b2a);
+  }
+  #scene-bg.blurred {
+    filter: blur(12px) brightness(0.6);
+  }
+
+  /* Снег */
+  #snow-canvas {
+    position: fixed;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+  }
+
+  /* Диалоговое окно внизу */
+  #dialogue-box {
+    position: fixed;
+    bottom: 28px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(900px, 92vw);
+    background: rgba(15, 23, 42, 0.88);
+    border: 2px solid rgba(255, 215, 0, 0.5);
+    border-radius: 18px;
+    padding: 22px 28px;
+    z-index: 5;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.75);
+    backdrop-filter: blur(6px);
+    transition: opacity 0.3s ease;
+  }
+  #dialogue-box.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  #speaker-name {
+    display: inline-block;
+    background: linear-gradient(90deg, #f59e0b, #d97706);
+    color: #fff;
+    font-weight: 700;
+    font-size: 18px;
+    padding: 5px 16px;
+    border-radius: 10px;
+    margin-bottom: 12px;
+    letter-spacing: 0.5px;
+    box-shadow: 0 4px 12px rgba(245, 158, 11, 0.35);
+  }
+
+  #dialogue-text {
+    font-size: 20px;
+    line-height: 1.5;
+    min-height: 60px;
+    color: #f8fafc;
+  }
+
+  #next-btn {
+    margin-top: 14px;
+    float: right;
+    background: #10b981;
+    color: #fff;
+    border: none;
+    padding: 10px 24px;
+    font-size: 16px;
+    font-weight: 600;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: transform 0.15s, background 0.2s;
+  }
+  #next-btn:hover { background: #059669; transform: scale(1.04); }
+
+  /* Модальное окно мини-игр поверх заблюренного фона */
+  #minigame-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.35s ease;
+  }
+  #minigame-overlay.active {
+    opacity: 1;
+    pointer-events: all;
+  }
+
+  #minigame-card {
+    background: rgba(17, 24, 39, 0.94);
+    border: 2px solid #38bdf8;
+    border-radius: 22px;
+    padding: 28px 34px;
+    width: min(560px, 92vw);
+    text-align: center;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.85);
+  }
+  #minigame-title {
+    font-size: 24px;
+    color: #38bdf8;
+    margin-bottom: 8px;
+  }
+  #minigame-desc {
+    font-size: 16px;
+    color: #cbd5e1;
+    margin-bottom: 22px;
+  }
+
+  .game-btn {
+    background: #3b82f6;
+    color: white;
+    border: none;
+    padding: 12px 22px;
+    font-size: 17px;
+    border-radius: 12px;
+    cursor: pointer;
+    margin: 6px;
+    transition: 0.2s;
+  }
+  .game-btn:hover { background: #2563eb; transform: translateY(-2px); }
+
+  /* Стили для конкретных мини-игр */
+  .cups-row { display: flex; justify-content: center; gap: 24px; margin: 20px 0; }
+  .cup {
+    font-size: 56px;
+    cursor: pointer;
+    transition: transform 0.25s;
+    padding: 10px;
+    background: rgba(255,255,255,0.06);
+    border-radius: 16px;
+  }
+  .cup:hover { transform: translateY(-10px); background: rgba(255,255,255,0.14); }
+
+  .anvil-btn {
+    font-size: 52px;
+    padding: 20px 36px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #f97316, #b45309);
+    border: 4px solid #fde047;
+    cursor: pointer;
+    transition: transform 0.08s;
+  }
+  .anvil-btn:active { transform: scale(0.9); }
+
+  .progress-bar {
+    width: 100%;
+    height: 18px;
+    background: #334155;
+    border-radius: 10px;
+    overflow: hidden;
+    margin-top: 16px;
+  }
+  .progress-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #f59e0b, #ef4444);
+    transition: width 0.15s;
+  }
+
+  .fairy-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    max-width: 300px;
+    margin: 0 auto;
+  }
+  .fairy-cell {
+    height: 75px;
+    background: #1e293b;
+    border: 2px solid #475569;
+    border-radius: 12px;
+    font-size: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+  .fairy-cell.lit { background: #fef08a; border-color: #eab308; box-shadow: 0 0 20px #facc15; }
+
+  .rune-row { display: flex; justify-content: center; gap: 15px; margin: 18px 0; }
+  .rune-btn {
+    font-size: 30px;
+    width: 68px;
+    height: 68px;
+    border-radius: 14px;
+    background: #1e293b;
+    border: 2px solid #8b5cf6;
+    color: #fff;
+    cursor: pointer;
+  }
+  .rune-btn.active { background: #7c3aed; box-shadow: 0 0 15px #a78bfa; }
+</style>
+</head>
+<body>
+
+<img id="scene-bg" src="" alt="Сцена">
+<canvas id="snow-canvas"></canvas>
+
+<!-- Диалоговое окно -->
+<div id="dialogue-box">
+  <div id="speaker-name">Имя</div>
+  <div id="dialogue-text">Текст...</div>
+  <button id="next-btn">Далее ➔</button>
+</div>
+
+<!-- Окно мини-игр -->
+<div id="minigame-overlay">
+  <div id="minigame-card">
+    <h2 id="minigame-title">Мини-игра</h2>
+    <p id="minigame-desc">Описание</p>
+    <div id="minigame-content"></div>
+  </div>
+</div>
+
+<script>
+// ==========================================
+// 1. НАСТРОЙКА КАРТИНОК (ТВОИ СКРИНЫ ИЗ PPT)
+// ==========================================
+const IMAGES = {
+  grin:     "1_grin.png",
+  hero:     "2_hero.png",
+  trolls:   "3_trolls.png",
+  dwarfs:   "4_dwarfs.png",
+  fairies:  "5_fairies.png",
+  tourists: "6_tourists.png",
+  foxes:    "7_foxes.png",
+  witches:  "8_witches.png",
+  wolves:   "9_wolves.png",
+  final:    "10_final.png"
+};
+
+// ==========================================
+// 2. СЦЕНАРИЙ И ДИАЛОГИ
+// ==========================================
+const STORY = [
+  // Начало
+  { bg: IMAGES.grin, name: "Мистер Грин", text: "Ха-ха-ха! Я украду этот Новый год! Никаких вам мандаринов и подарков!" },
+  { bg: IMAGES.hero, name: "Антон", text: "Офигеть, он реально утащил праздник! Надо догнать его!" },
+  { bg: IMAGES.hero, name: "Соня", text: "Бежим! Следы ведут прямо к берлоге троллей!" },
+
+  // Тролли
+  { bg: IMAGES.trolls, name: "Антон", text: "Здарова, мужики! Вы тут Мистера Грина не видели? Зелёный такой, ушастый." },
+  { bg: IMAGES.trolls, name: "Тролль Дима", text: "А вот угадаете, под каким стаканчиком спрятано бухло — тогда мы и скажем вам!", game: "cups" },
+  { bg: IMAGES.trolls, name: "Тролль Дима", text: "Красавчики, глаз-алмаз! Он мимо нас пробежал и рванул прямиком в кузницу к гномам." },
+
+  // Гномы
+  { bg: IMAGES.dwarfs, name: "Соня", text: "Привет! Гном Данил, куда побежал Мистер Грин?" },
+  { bg: IMAGES.dwarfs, name: "Гном Данил", text: "Скажу, но сперва помогите нам доковать волшебную подкову! Лупите по наковальне!", game: "forge" },
+  { bg: IMAGES.dwarfs, name: "Гном Данил", text: "Отличная работа! Мистер Грин удрал на поляну зимних фей, дуйте туда!" },
+
+  // Феи
+  { bg: IMAGES.fairies, name: "Антон", text: "Фея Анна, выручай! Куда делся похититель Нового года?" },
+  { bg: IMAGES.fairies, name: "Фея Анна", text: "Он распугал все наши лесные огоньки! Помогите зажечь их обратно, и я покажу дорогу.", game: "fairies" },
+  { bg: IMAGES.fairies, name: "Фея Анна", text: "Спасибо! Он побежал высоко в горы, к заблудшим туристам!" },
+
+  // Туристы
+  { bg: IMAGES.tourists, name: "Соня", text: "Ребят, вы тут не замёрзли? Мистера Грина не встречали?" },
+  { bg: IMAGES.tourists, name: "Турист Егор", text: "Мы сами тут заблудились! Выберите правильную тропу по компасу, чтобы выйти с перевала, тогда расскажу!", game: "compass" },
+  { bg: IMAGES.tourists, name: "Турист Егор", text: "Фух, выбрались! А Грин ваш уже спустился обратно на поляну, там сейчас лисицы тусуются." },
+
+  // Лисы
+  { bg: IMAGES.foxes, name: "Антон", text: "Лиса Арина, мы знаем, что Грин пробегал здесь! Куда он дальше?" },
+  { bg: IMAGES.foxes, name: "Лиса Арина", text: "Хитрые какие! Отгадаете мою зимнюю загадку — подскажу направление.", game: "riddle" },
+  { bg: IMAGES.foxes, name: "Лиса Арина", text: "Верно! Он побежал к ведьминому дому, в самую чащу." },
+
+  // Ведьмы
+  { bg: IMAGES.witches, name: "Соня", text: "Ведьма Варвара! Где Мистер Грин? Мы должны вернуть Новый год!" },
+  { bg: IMAGES.witches, name: "Ведьма Варвара", text: "Помогите нам закинуть правильные ингредиенты в котёл для согревающего зелья, тогда всё расскажем!", game: "potion" },
+  { bg: IMAGES.witches, name: "Ведьма Варвара", text: "Зелье огонь! Грин испугался нашего котла и снова удрал на поляну — прямо в лапы к волкам." },
+
+  // Волки
+  { bg: IMAGES.wolves, name: "Антон", text: "Волк Ромчик, где этот зелёный беспредельщик?!" },
+  { bg: IMAGES.wolves, name: "Волк Ромчик", text: "Проверю вашу реакцию! Поймайте волчий тотем 3 раза, и покажу, где он засел.", game: "wolves" },
+  { bg: IMAGES.wolves, name: "Волк Ромчик", text: "Чётко сработано! Бегите обратно в главный лес с фонариками — мы его уже туда загнали!" },
+
+  // Финал
+  { bg: IMAGES.final, name: "Соня", text: "Ха-ха, посмотрите! Мистер Грин вмёрз в льдину прямо рядом с Глебом!" },
+  { bg: IMAGES.final, name: "Мистер Грин", text: "Блин, холодно... Забирайте свой Новый год, только вытащите меня отсюда!" },
+  { bg: IMAGES.final, name: "Антон", text: "Вот мы и молодцы — спасли Новый год! Всех с праздником!" }
+];
+
+// ==========================================
+// 3. ДВИЖОК ДИАЛОГОВ И СЦЕН
+// ==========================================
+let step = 0;
+const bgEl = document.getElementById("scene-bg");
+const boxEl = document.getElementById("dialogue-box");
+const nameEl = document.getElementById("speaker-name");
+const textEl = document.getElementById("dialogue-text");
+const nextBtn = document.getElementById("next-btn");
+const overlay = document.getElementById("minigame-overlay");
+const mgTitle = document.getElementById("minigame-title");
+const mgDesc = document.getElementById("minigame-desc");
+const mgContent = document.getElementById("minigame-content");
+
+function renderStep() {
+  const current = STORY[step];
+  bgEl.src = current.bg;
+  nameEl.textContent = current.name;
+  textEl.textContent = current.text;
+
+  if (step === STORY.length - 1) {
+    nextBtn.textContent = "Пройти заново ↻";
+  } else {
+    nextBtn.textContent = "Далее ➔";
+  }
+}
+
+nextBtn.addEventListener("click", () => {
+  const current = STORY[step];
+  if (current.game && !current.completed) {
+    startMiniGame(current.game, () => {
+      current.completed = true;
+      step++;
+      renderStep();
+    });
+    return;
+  }
+
+  if (step < STORY.length - 1) {
+    step++;
+    renderStep();
+  } else {
+    STORY.forEach(s => s.completed = false);
+    step = 0;
+    renderStep();
+  }
+});
+
+// ==========================================
+// 4. ЛОГИКА ВСЕХ 7 МИНИ-ИГР
+// ==========================================
+function startMiniGame(type, onWin) {
+  bgEl.classList.add("blurred");
+  boxEl.classList.add("hidden");
+  overlay.classList.add("active");
+  mgContent.innerHTML = "";
+
+  const finish = () => {
+    setTimeout(() => {
+      bgEl.classList.remove("blurred");
+      boxEl.classList.remove("hidden");
+      overlay.classList.remove("active");
+      onWin();
+    }, 600);
+  };
+
+  // 1. Тролли: напёрстки
+  if (type === "cups") {
+    mgTitle.textContent = "Тролли-картёжники";
+    mgDesc.textContent = "Угадай, под каким стаканчиком спрятана бутылка!";
+    const winIdx = Math.floor(Math.random() * 3);
+    const row = document.createElement("div");
+    row.className = "cups-row";
+    [0, 1, 2].forEach(i => {
+      const cup = document.createElement("div");
+      cup.className = "cup";
+      cup.textContent = "🥤";
+      cup.onclick = () => {
+        if (i === winIdx) {
+          cup.textContent = "🍾";
+          mgDesc.textContent = "Есть! Угадал!";
+          finish();
+        } else {
+          cup.textContent = "❌";
+          mgDesc.textContent = "Пусто! Попробуй другой стакан!";
+        }
+      };
+      row.appendChild(cup);
+    });
+    mgContent.appendChild(row);
+  }
+
+  // 2. Гномы: ковка (кликер)
+  if (type === "forge") {
+    mgTitle.textContent = "Кузница гномов";
+    mgDesc.textContent = "Кликай по наковальне, чтобы выковать подкову!";
+    let hits = 0;
+    const btn = document.createElement("button");
+    btn.className = "anvil-btn";
+    btn.textContent = "🔨";
+    const bar = document.createElement("div");
+    bar.className = "progress-bar";
+    const fill = document.createElement("div");
+    fill.className = "progress-fill";
+    bar.appendChild(fill);
+
+    btn.onclick = () => {
+      hits += 15;
+      if (hits > 100) hits = 100;
+      fill.style.width = hits + "%";
+      if (hits >= 100) {
+        mgDesc.textContent = "Подкова готова!";
+        btn.disabled = true;
+        finish();
+      }
+    };
+    mgContent.appendChild(btn);
+    mgContent.appendChild(bar);
+  }
+
+  // 3. Феи: зажечь все огоньки
+  if (type === "fairies") {
+    mgTitle.textContent = "Поляна лесных фей";
+    mgDesc.textContent = "Нажми на все 6 фонариков, чтобы зажечь поляну!";
+    let litCount = 0;
+    const grid = document.createElement("div");
+    grid.className = "fairy-grid";
+    for (let i = 0; i < 6; i++) {
+      const cell = document.createElement("div");
+      cell.className = "fairy-cell";
+      cell.textContent = "🌑";
+      cell.onclick = () => {
+        if (!cell.classList.contains("lit")) {
+          cell.classList.add("lit");
+          cell.textContent = "✨";
+          litCount++;
+          if (litCount === 6) {
+            mgDesc.textContent = "Поляна снова сияет!";
+            finish();
+          }
+        }
+      };
+      grid.appendChild(cell);
+    }
+    mgContent.appendChild(grid);
+  }
+
+  // 4. Туристы: выбор пути
+  if (type === "compass") {
+    mgTitle.textContent = "Горный перевал";
+    mgDesc.textContent = "Солнце садится на западе, а дым костра тянет на север. Куда идти, чтобы выйти к поляне на юге?";
+    const opts = [
+      { label: "⬆️ На север (в сугробы)", ok: false },
+      { label: "⬇️ На юг (к поляне)", ok: true },
+      { label: "⬅️ На запад (в обрыв)", ok: false }
+    ];
+    opts.forEach(o => {
+      const b = document.createElement("button");
+      b.className = "game-btn";
+      b.textContent = o.label;
+      b.onclick = () => {
+        if (o.ok) {
+          mgDesc.textContent = "Верный маршрут! Выходим!";
+          finish();
+        } else {
+          mgDesc.textContent = "Не туда! Посмотри внимательнее на подсказку.";
+        }
+      };
+      mgContent.appendChild(b);
+    });
+  }
+
+  // 5. Лисицы: загадка
+  if (type === "riddle") {
+    mgTitle.textContent = "Загадка Лисы Арины";
+    mgDesc.textContent = "Зимой и летом одним цветом, но на Новый год вся в игрушках. Что это?";
+    ["🎄 Ёлка", "🦊 Лиса", "⛄ Снеговик"].forEach((ans, idx) => {
+      const b = document.createElement("button");
+      b.className = "game-btn";
+      b.textContent = ans;
+      b.onclick = () => {
+        if (idx === 0) {
+          mgDesc.textContent = "Правильно! Хитрые вы!";
+          finish();
+        } else {
+          mgDesc.textContent = "А вот и нет, подумай ещё!";
+        }
+      };
+      mgContent.appendChild(b);
+    });
+  }
+
+  // 6. Ведьмы: зелье
+  if (type === "potion") {
+    mgTitle.textContent = "Котёл ведьм-зельеваров";
+    mgDesc.textContent = "Добавь в котёл ровно 3 зимних ингредиента: Снежинку, Шишку и Мандарин!";
+    const items = ["❄️ Снежинка", "🍄 Мухомор", "🌲 Шишка", "🍊 Мандарин", "🐸 Лягушка"];
+    const good = new Set(["❄️ Снежинка", "🌲 Шишка", "🍊 Мандарин"]);
+    let collected = 0;
+
+    items.forEach(item => {
+      const b = document.createElement("button");
+      b.className = "game-btn";
+      b.textContent = item;
+      b.onclick = () => {
+        if (good.has(item)) {
+          b.style.background = "#10b981";
+          b.disabled = true;
+          collected++;
+          if (collected === 3) {
+            mgDesc.textContent = "Зелье забурлило! Идеально!";
+            finish();
+          }
+        } else {
+          mgDesc.textContent = "Фу, это испортит вкус! Выбирай только зимнее!";
+        }
+      };
+      mgContent.appendChild(b);
+    });
+  }
+
+  // 7. Волки: реакция
+  if (type === "wolves") {
+    mgTitle.textContent = "Испытание волков";
+    mgDesc.textContent = "Нажми на кнопку, когда загорится 🐺 (нужно 3 раза)!";
+    let score = 0;
+    let activeIdx = 0;
+    const row = document.createElement("div");
+    row.className = "rune-row";
+    const btns = [0, 1, 2].map(i => {
+      const b = document.createElement("button");
+      b.className = "rune-btn";
+      b.textContent = "🐾";
+      b.onclick = () => {
+        if (i === activeIdx) {
+          score++;
+          mgDesc.textContent = `Поймал! Счёт: ${score} / 3`;
+          if (score >= 3) {
+            clearInterval(timer);
+            finish();
+          }
+        }
+      };
+      row.appendChild(b);
+      return b;
+    });
+    mgContent.appendChild(row);
+
+    const timer = setInterval(() => {
+      btns.forEach(b => { b.textContent = "🐾"; b.classList.remove("active"); });
+      activeIdx = Math.floor(Math.random() * 3);
+      btns[activeIdx].textContent = "🐺";
+      btns[activeIdx].classList.add("active");
+    }, 850);
+  }
+}
+
+// ==========================================
+// 5. АНИМАЦИЯ ПАДАЮЩЕГО СНЕГА
+// ==========================================
+const canvas = document.getElementById("snow-canvas");
+const ctx = canvas.getContext("2d");
+let w = canvas.width = window.innerWidth;
+let h = canvas.height = window.innerHeight;
+window.addEventListener("resize", () => {
+  w = canvas.width = window.innerWidth;
+  h = canvas.height = window.innerHeight;
+});
+
+const flakes = Array.from({ length: 90 }, () => ({
+  x: Math.random() * w,
+  y: Math.random() * h,
+  r: Math.random() * 3 + 1.5,
+  d: Math.random() * 1 + 0.5
+}));
+
+function drawSnow() {
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = "rgba(255, 255, 255, 0.8)";
+  ctx.beginPath();
+  flakes.forEach(f => {
+    ctx.moveTo(f.x, f.y);
+    ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+    f.y += f.d;
+    f.x += Math.sin(f.y * 0.01) * 0.5;
+    if (f.y > h) { f.y = -5; f.x = Math.random() * w; }
+  });
+  ctx.fill();
+  requestAnimationFrame(drawSnow);
+}
+
+renderStep();
+drawSnow();
+</script>
+</body>
+</html>
